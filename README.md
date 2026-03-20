@@ -20,7 +20,7 @@ To run the code in this repository, the following requirements must be met
 
 ## Repository Structure
 
-Our repository consists of the following directories and scripts
+This repository consists of the following directories and scripts
 
 ### PPO
 
