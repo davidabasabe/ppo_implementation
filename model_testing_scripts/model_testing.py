@@ -24,11 +24,11 @@ render_env = gym.make("LunarLander-v3", render_mode="human", continuous=True)
 obs_space = render_env.observation_space
 act_space = render_env.action_space
 
-# Get dimensions
+# Get dimensions -> reduced obs dims for POMDP
 if isinstance(obs_space, gym.spaces.Discrete):
-    in_features = obs_space.n
+    in_features = obs_space.n - 3
 else:
-    in_features = obs_space.shape[0]
+    in_features = obs_space.shape[0] - 3
 
 if isinstance(act_space, gym.spaces.Discrete):  
     out_features = act_space.n
@@ -62,19 +62,26 @@ print("FeedForward Policy Network initialized")
 #  NETWORK INPUT CREATOR DEFINITION   #
 #######################################
 
-def simple_network_input_creator(obs, prev_actions, prev_rewards, prev_dones, 
+def partial_obs_network_input_creator(obs, prev_actions, prev_rewards, prev_dones, 
                                   action_type, num_actions, device=None):
     """
-    Simple input creator, passes just raw obs forward
+    To make the lunar lander env a POMDP, we need to remove some observations that the
+    networks would have to deduce from limited information, e.g. deduce velocities, linear and angular,
+    from past known positions in time.
+    Network input creator passes only positions x & y, angle, and whether lander's legs are touching the ground.
     """
-    return obs
+    # dim 0: x pos | dim 1: y pos | dim 4: angle | dims 6 & 7: bools for left and right leg touching the ground
+    # Networks will have to deduce speed and acceleration (linear and angular) importance from partial obs and rewards
+    dims_to_be_kept = [0, 1, 4, 6, 7]
+    partial_obs = obs[dims_to_be_kept]
+    return partial_obs
 
 #######################################
 ##          LOAD TRAINED MODEL       ##
 #######################################
 
 # Update this path to your trained model
-model_path = "models/fully_trained_lunar_lander/best_performance_policy.pth"
+model_path = "models/pomdp_ff_ppo_proven_worse/pomdp_ff_ppo_policy.pth"
 
 # Load the trained weights
 policy_network.load_state_dict(torch.load(model_path, map_location=device))
@@ -100,10 +107,11 @@ for episode in range(eval_episodes):
     while not done:
         # Convert obs to tensor
         obs_tensor = torch.from_numpy(obs).float().to(device)
+        pomdp_inputs = partial_obs_network_input_creator(obs_tensor, None, None, None, None, None)
         
         # Get deterministic action
         with torch.no_grad():
-            action = policy_network.get_deterministic_argmax_action(obs)
+            action = policy_network.get_deterministic_argmax_action(pomdp_inputs)
         
         next_obs, reward, terminated, truncated, info = render_env.step(action)
         episode_reward += reward

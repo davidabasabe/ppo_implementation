@@ -305,28 +305,10 @@ class GRUPolicyNetwork(BasePolicyNetwork):
 
         # Output layer
         if self.action_type == "continuous":
-
-            self.action_mean = nn.Sequential(
-                self.layer_init(nn.Linear(gru_out_features, 128)),
-                nn.Tanh(),
-                self.layer_init(nn.Linear(128, 128)),
-                nn.Tanh(),
-                self.layer_init(nn.Linear(128, self.action_dimension), std=0.01),
-            )
-
-            #self.log_std=nn.Sequential(
-            #    self.layer_init(nn.Linear(gru_out_features, 128)),
-            #    nn.Tanh(),
-            #    self.layer_init(nn.Linear(128, self.action_dimension), std=0.01))
-            self.log_std=nn.Parameter(torch.zeros(self.action_dimension))
+            self.action_mean = nn.Linear(gru_out_features, self.action_dimension)
+            self.log_std = nn.Parameter(torch.zeros(self.action_dimension))
         else:
-            self.action_logits = nn.Sequential(
-                self.layer_init(nn.Linear(gru_out_features, 128)),
-                nn.Tanh(),
-                self.layer_init(nn.Linear(128, 128)),
-                nn.Tanh(),
-                self.layer_init(nn.Linear(128, self.action_dimension), std=0.01),
-            )
+            self.action_logits = nn.Linear(self.last_out_features, self.action_dimension)
 
         self.hidden_state = None
 
